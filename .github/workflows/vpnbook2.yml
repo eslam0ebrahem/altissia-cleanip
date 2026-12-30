@@ -7,10 +7,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: All VPNBook servers
         run: |
-          sudo apt-get install -y -qq openvpn > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq openvpn > /dev/null
           printf 'vpnbook\nspu4tmv\n' > auth.txt
           for srv in us16 us178 ca149 ca196 uk205 uk68 de20 de220 fr200 fr231; do
-            sudo pkill openvpn 2>/dev/null; sleep 2
+            sudo pkill openvpn 2>/dev/null || true; sleep 2
             curl -s -L "https://www.vpnbook.com/api/openvpn?hostname=$srv.vpnbook.com&protocol=tcp443" -o client.ovpn
             sudo openvpn --config client.ovpn --auth-user-pass auth.txt --daemon --log /tmp/ovpn-$srv.log
             sleep 12
