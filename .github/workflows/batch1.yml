@@ -1,0 +1,49 @@
+name: batch1
+on: workflow_dispatch
+jobs:
+  lists:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Untested proxy lists
+        run: |
+          python3 -m pip install -q curl_cffi beautifulsoup4 lxml
+          python3 - <<'PY'
+          import re, urllib.request, time
+          from curl_cffi import requests as R
+          def fetch(u):
+              try:
+                  return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36"}), timeout=25).read().decode('utf-8','ignore')
+              except Exception as e: print("fetch err", u, e); return ""
+          proxies=set()
+          for u in ["https://free-proxy-list.net/en/proxy-list/","https://free-proxy-list.net/en/socks-proxy-list/","https://www.proxy-list.download/api/v1/get/proxies?country=all&protocol=http&anonymity=elite","https://www.proxy-list.download/api/v1/get/proxies?country=all&protocol=socks5&anonymity=elite"]:
+              d=fetch(u); print(u, len(d))
+              for ip,port in re.findall(r'(\d+\.\d+\.\d+\.\d+)\D{0,10}(\d{2,5})', d):
+                  if 1<int(port)<65536: proxies.add((ip,port))
+          print("candidates", len(proxies))
+          good=[]
+          for ip,port in sorted(proxies):
+              try:
+                  r=R.get("https://learn.altissia.org/services/learning/catalog?language=es-ES", proxies={"https":f"http://{ip}:{port}","http":f"http://{ip}:{port}"}, impersonate="chrome131", timeout=10)
+                  if r.status_code==200 and r.content[:1] in (b'{',b'['): print("REAL200", ip, port, len(r.content)); good.append((ip,port))
+              except Exception: pass
+          print("REAL200 total", len(good), good[:10])
+          PY
+  capsolver:
+    runs-on: ubuntu-latest
+    steps:
+      - name: CapSolver DEMO solve hCaptcha
+        run: |
+          python3 - <<'PY'
+          import requests, time, json
+          KEY="DEMO"
+          r=requests.post("https://api.capsolver.com/createTask", json={"clientKey":KEY,"task":{"type":"HCaptchaTaskProxyless","websiteURL":"https://scrapeops.io/app/register/proxy","websiteKey":"2a6dfef6d375491ba5c5fd41332bd2a6cef78fbd"}}).json()
+          print("create:", r)
+          tid=r.get("taskId")
+          if tid:
+              for i in range(20):
+                  time.sleep(5)
+                  g=requests.post("https://api.capsolver.com/getTaskResult", json={"clientKey":KEY,"taskId":tid}).json()
+                  print(i, g.get("status"), str(g)[:200])
+                  if g.get("status")=="ready": break
+          PY
