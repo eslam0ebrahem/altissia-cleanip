@@ -1,0 +1,43 @@
+name: browser-clearance
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clearance then API
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          python3 -m pip install -q playwright curl_cffi
+          xvfb-run -a python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import time, json
+          from curl_cffi import requests as creq
+          cookies={}
+          with sync_playwright() as p:
+              b = p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
+              ctx = b.new_context(viewport={"width":1280,"height":900})
+              pg = ctx.new_page()
+              pg.goto("https://learn.altissia.org/", wait_until="domcontentloaded", timeout=90000)
+              time.sleep(8)
+              print("home title", pg.title())
+              # direct navigation to API
+              try:
+                  r = pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
+                  print("goto catalog status", r.status if r else None)
+                  c = pg.content()
+                  print("catalog first", c[:200])
+                  open("catalog_browser.json","w").write(c)
+              except Exception as e: print("goto catalog err", e)
+              for ck in ctx.cookies(): cookies[ck['name']] = ck['value']
+              print("cookie names", list(cookies))
+              b.close()
+          print("cf_clearance len", len(cookies.get("cf_clearance","")))
+          for url,name in [("https://learn.altissia.org/services/learning/catalog?language=es-ES","catalog"),
+                           ("https://learn.altissia.org/services/i18n/manifest","manifest"),
+                           ("https://api.qa.altissia.org/services/learning/catalog?language=es-ES","qa")]:
+              r = creq.get(url, impersonate="chrome131", cookies=cookies, timeout=30)
+              print(name, r.status_code, len(r.content), r.content[:120])
+              open(name+".json","wb").write(r.content)
+          PY
+          ls -la *.json
