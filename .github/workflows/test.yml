@@ -1,0 +1,20 @@
+name: clean-ip-test
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: IP and catalog test
+        run: |
+          echo "RUNNER_IP=$(curl -s https://api.ipify.org)"; curl -s https://api.ipify.org > ip.txt
+          curl -s -m 30 -o catalog.json -w "curl_catalog %{http_code} %{size_download}\n" "https://learn.altissia.org/services/learning/catalog?language=es-ES"
+          head -c 200 catalog.json; echo
+          curl -s -m 30 -o manifest.json -w "curl_manifest %{http_code} %{size_download}\n" "https://learn.altissia.org/services/i18n/manifest"
+          head -c 200 manifest.json; echo
+          curl -s -m 30 -o qa.json -w "curl_qa %{http_code} %{size_download}\n" "https://api.qa.altissia.org/services/learning/catalog?language=es-ES"
+          head -c 200 qa.json; echo
+          curl -s -m 30 -o gw.json -w "curl_gw %{http_code} %{size_download}\n" "https://learn.altissia.org/gw/api/gateway/routes"
+          head -c 200 gw.json; echo
+      - uses: actions/upload-artifact@v4
+        with: {name: cleanip, path: "*.json *.txt"}
