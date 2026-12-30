@@ -22,7 +22,12 @@ jobs:
               pg.fill("#email-input", "altissia2026@mailinator.com")
               pg.fill("#password-input", "Altissia2026!x")
               pg.locator("input[type=checkbox]").first.check(force=True)
-              pg.on("response", lambda r: print("RESP", r.status, r.url[:100]) if "api" in r.url or "register" in r.url or "auth" in r.url else None)
+              for f in pg.frames:
+                  if "recaptcha" in f.url and "anchor" in f.url:
+                      try: f.locator("body").click(position={"x":30,"y":30}, timeout=8000); print("clicked recaptcha")
+                      except Exception as e: print("rc err", str(e)[:60])
+              pg.wait_for_timeout(6000)
+              print("g-recaptcha-response:", pg.evaluate("() => document.querySelector('textarea[name=g-recaptcha-response]')?.value?.slice(0,20) || 'none'"))
               pg.get_by_role("button", name="Sign Up With Email").click()
               pg.wait_for_timeout(15000)
               print("errors:", pg.evaluate("() => document.body.innerText.match(/[^\n]*(error|invalid|required|already|wrong|at least)[^\n]*/gi)"))
