@@ -1,0 +1,36 @@
+name: browser-test
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Browser catalog test
+        run: |
+          which google-chrome chromium chromium-browser || true
+          python3 -m pip install -q playwright curl_cffi
+          python3 -m playwright install --with-deps chromium 2>&1 | tail -2
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json, time
+          with sync_playwright() as p:
+              b = p.chromium.launch(headless=True, args=["--no-sandbox"])
+              ctx = b.new_context(user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36")
+              pg = ctx.new_page()
+              try:
+                  r = pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
+                  print("status", r.status if r else None)
+              except Exception as e: print("goto err", e)
+              for i in range(10):
+                  time.sleep(3)
+                  c = pg.content()
+                  print(f"t+{(i+1)*3}s len={len(c)} first={c[:120]!r}")
+                  if c.lstrip().startswith("{") or c.lstrip().startswith("["): break
+              print("cookies", ctx.cookies())
+              # try API inside browser context
+              try:
+                  v = pg.evaluate("async () => { const r = await fetch('/services/learning/catalog?language=es-ES'); return [r.status, (await r.text()).slice(0,200)]; }")
+                  print("fetch_in_browser", v)
+              except Exception as e: print("fetch err", e)
+              b.close()
+          PY
