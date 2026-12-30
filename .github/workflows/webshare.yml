@@ -5,46 +5,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Webshare signup + proxy list
+      - name: Webshare signup
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
           python3 -m pip install -q playwright curl_cffi requests
           xvfb-run -a python3 - <<'PY'
           from playwright.sync_api import sync_playwright
-          import re, time, json
+          import re, json
           with sync_playwright() as p:
               b=p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
               pg=b.new_page(viewport={"width":1280,"height":900})
               pg.goto("https://dashboard.webshare.io/register", wait_until="domcontentloaded", timeout=90000)
-              pg.wait_for_timeout(8000)
-              print("inputs:", pg.evaluate("() => [...document.querySelectorAll('input')].map(i=>i.type+'|'+(i.name||'')+'|'+(i.id||''))"))
-              print("body:", re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:300])
+              pg.wait_for_timeout(10000)
               pg.fill("#email-input", "altissia2026@mailinator.com")
               pg.fill("#password-input", "Altissia2026!x")
               pg.locator("input[type=checkbox]").first.check(force=True)
-              pg.wait_for_timeout(8000)
-              print("frames:", [f.url[:70] for f in pg.frames])
-              box=pg.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(i=>i.src.includes('recaptcha/api2/anchor')); if(!f) return null; const r=f.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }")
-              print("recaptcha box:", box)
-              if box and box[2]>10: pg.mouse.click(box[0]+28, box[1]+28); print("mouse clicked recaptcha")
+              print("execute:", pg.evaluate("() => new Promise(res => grecaptcha.ready(() => grecaptcha.execute().then(t => res('tok len '+t.length)).catch(e => res('err '+e))))"))
+              pg.wait_for_timeout(3000)
+              print("resp:", pg.evaluate("() => document.querySelector('textarea[name=g-recaptcha-response]')?.value?.slice(0,20) || 'none'"))
               pg.get_by_role("button", name="Sign Up With Email").click()
-              pg.wait_for_timeout(4000)
-              box=pg.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(i=>i.src.includes('recaptcha/api2/anchor')); if(!f) return null; const r=f.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }")
-              print("grecaptcha:", pg.evaluate("() => typeof grecaptcha + ' ' + JSON.stringify(Object.keys(window.grecaptcha||{}))"))
-              print("rc divs:", pg.evaluate("() => [...document.querySelectorAll('[class*=recaptcha], [id*=recaptcha]')].map(e=>e.className+'|'+e.id+'|'+getComputedStyle(e).display).slice(0,6)"))
-              print("recaptcha box after submit:", box)
-              if box and box[2]>10: pg.mouse.click(box[0]+28, box[1]+28); print("mouse clicked recaptcha 2")
-              pg.wait_for_timeout(8000)
-              print("g-recaptcha-response:", pg.evaluate("() => document.querySelector('textarea[name=g-recaptcha-response]')?.value?.slice(0,20) || 'none'"))
-              pg.wait_for_timeout(15000)
-              print("errors:", pg.evaluate("() => document.body.innerText.match(/[^\n]*(error|invalid|required|already|wrong|at least)[^\n]*/gi)"))
-              print("form:", pg.evaluate("() => document.querySelector('form')?.outerHTML.slice(0,900)"))
-              print("after:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:500])
-              # token from localStorage / API
-              print("localStorage keys:", pg.evaluate("() => Object.keys(localStorage)"))
-              tok=pg.evaluate("() => { for (const k of Object.keys(localStorage)) { if (/token/i.test(k)) return k+'='+localStorage.getItem(k).slice(0,40); } return 'none'; }")
-              print("TOKEN:", tok)
-              import requests
-              print("api token:", requests.get("https://proxy.webshare.io/api/v2/proxy/list/?mode=direct&page=1&page_size=10", headers={"Authorization":"Token "+pg.evaluate("() => localStorage.getItem('token') || ''")}).text[:500])
+              pg.wait_for_timeout(20000)
+              print("AFTER_URL:", pg.url)
+              print("AFTER_BODY:", re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:500])
+              print("LS:", pg.evaluate("() => Object.keys(localStorage)"))
+              print("COOKIES:", [(c['name'], c['value'][:30]) for c in pg.context.cookies()])
               b.close()
           PY
