@@ -22,7 +22,7 @@ jobs:
               pg.fill("#email-input", "altissia2026@mailinator.com")
               pg.fill("#password-input", "Altissia2026!x")
               pg.evaluate("() => [...document.querySelectorAll('input[type=checkbox]')].forEach(c=>{if(!c.checked) c.click();})")
-              pg.evaluate("() => [...document.querySelectorAll('button')].find(b=>/sign up|create/i.test(b.textContent))?.click()")
+              pg.evaluate("() => document.querySelector('button[type=submit]')?.click()")
               pg.wait_for_timeout(10000)
               print("after:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:400])
               # token from localStorage / API
