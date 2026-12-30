@@ -26,7 +26,8 @@ jobs:
               print("frames:", [f.url[:70] for f in pg.frames])
               for f in pg.frames:
                   if "recaptcha" in f.url and "anchor" in f.url:
-                      try: f.locator("body").click(position={"x":30,"y":30}, timeout=8000); print("clicked recaptcha")
+                      try: f.locator(".recaptcha-checkbox-border").click(timeout=8000); print("clicked recaptcha checkbox")
+                      except Exception as e: print("rc1 err", str(e)[:80]); f.locator("body").click(position={"x":28,"y":28}, timeout=8000); print("clicked recaptcha body")
                       except Exception as e: print("rc err", str(e)[:60])
               pg.wait_for_timeout(6000)
               print("g-recaptcha-response:", pg.evaluate("() => document.querySelector('textarea[name=g-recaptcha-response]')?.value?.slice(0,20) || 'none'"))
