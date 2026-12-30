@@ -15,11 +15,14 @@ jobs:
           with sync_playwright() as p:
               b=p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
               pg=b.new_page(viewport={"width":1280,"height":900})
-              pg.goto("https://hide.me/en/register", wait_until="domcontentloaded", timeout=90000)
+              pg.goto("https://member.hide.me/en/user/register", wait_until="domcontentloaded", timeout=90000)
               pg.wait_for_timeout(10000)
               print("URL:", pg.url, "TITLE:", pg.title())
               print("inputs:", pg.evaluate("() => [...document.querySelectorAll('input')].map(i=>i.type+'|'+(i.name||'')+'|'+(i.id||'')+'|'+(i.placeholder||''))"))
-              print("frames:", [f.url[:70] for f in pg.frames])
               print("BODY:", re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:400])
+              pg.fill("input[type=email]", "altissia2026@mailinator.com")
+              pg.evaluate("() => [...document.querySelectorAll('button')].find(b=>/register/i.test(b.textContent))?.click()")
+              pg.wait_for_timeout(8000)
+              print("AFTER:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:300])
               b.close()
           PY
