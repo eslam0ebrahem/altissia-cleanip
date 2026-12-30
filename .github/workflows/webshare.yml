@@ -23,8 +23,9 @@ jobs:
               pg.fill("#password-input", "Altissia2026!x")
               pg.evaluate("() => [...document.querySelectorAll('input[type=checkbox]')].forEach(c=>{if(!c.checked) c.click();})")
               pg.evaluate("() => document.querySelector('button[type=submit]')?.click()")
-              pg.wait_for_timeout(10000)
-              print("after:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:400])
+              pg.wait_for_timeout(15000)
+              print("form:", pg.evaluate("() => document.querySelector('form')?.outerHTML.slice(0,900)"))
+              print("after:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:500])
               # token from localStorage / API
               print("localStorage keys:", pg.evaluate("() => Object.keys(localStorage)"))
               tok=pg.evaluate("() => { for (const k of Object.keys(localStorage)) { if (/token/i.test(k)) return k+'='+localStorage.getItem(k).slice(0,40); } return 'none'; }")
