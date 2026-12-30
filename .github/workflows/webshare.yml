@@ -27,7 +27,6 @@ jobs:
               box=pg.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(i=>i.src.includes('recaptcha/api2/anchor')); if(!f) return null; const r=f.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }")
               print("recaptcha box:", box)
               if box and box[2]>10: pg.mouse.click(box[0]+28, box[1]+28); print("mouse clicked recaptcha")
-                      except Exception as e: print("rc err", str(e)[:60])
               pg.wait_for_timeout(6000)
               print("g-recaptcha-response:", pg.evaluate("() => document.querySelector('textarea[name=g-recaptcha-response]')?.value?.slice(0,20) || 'none'"))
               pg.get_by_role("button", name="Sign Up With Email").click()
