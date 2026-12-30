@@ -1,0 +1,33 @@
+name: gh-signup
+on: workflow_dispatch
+jobs:
+  signup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create GitHub account
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          python3 -m pip install -q playwright
+          xvfb-run -a python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import re, time
+          with sync_playwright() as p:
+              b=p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
+              pg=b.new_page(viewport={"width":1280,"height":900})
+              pg.goto("https://github.com/signup", wait_until="domcontentloaded", timeout=90000)
+              for i in range(10):
+                  time.sleep(3)
+                  print("signup try", i, pg.title(), pg.evaluate("() => [...document.querySelectorAll('input')].map(x=>x.name).join(',')"))
+                  if pg.evaluate("() => !!document.querySelector('input[name=login]')"): break
+              pg.fill("input[name=login]", "altissia-clone-2026")
+              pg.fill("input[name=email]", "altissia2026@mailinator.com")
+              pg.fill("input[name=password]", "Altissia2026!x")
+              pg.locator("input[name=login]").evaluate("e=>e.blur()")
+              pg.wait_for_timeout(3000)
+              print("captcha token:", pg.evaluate("() => document.querySelector('input[name=captcha_response]')?.value?.slice(0,20) || 'none'"))
+              pg.evaluate("() => document.querySelector('form')?.requestSubmit()")
+              pg.wait_for_timeout(10000)
+              print("after:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:400])
+              b.close()
+          PY
