@@ -23,9 +23,12 @@ jobs:
               print("home title", pg.title())
               # direct navigation to API
               try:
-                  r = pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
-                  print("goto catalog status", r.status if r else None)
-                  c = pg.content()
+                  pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
+                  c=""
+                  for _ in range(14):
+                      time.sleep(5); c = pg.content()
+                      print("catalog poll len", len(c), c[:80])
+                      if c.lstrip().startswith("{") or c.lstrip().startswith("["): break
                   print("catalog first", c[:200])
                   open("catalog_browser.json","w").write(c)
               except Exception as e: print("goto catalog err", e)
