@@ -24,6 +24,15 @@ jobs:
               # direct navigation to API
               try:
                   pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
+                  time.sleep(3)
+                  try:
+                      fr = pg.frames
+                      print("frames", [(f.url[:90]) for f in fr])
+                      for f in fr:
+                          if "challenges.cloudflare" in f.url:
+                              try: f.locator("body").click(position={"x":30,"y":30}, timeout=5000); print("clicked challenge iframe")
+                              except Exception as e: print("iframe click err", e)
+                  except Exception as e: print("frames err", e)
                   c=""
                   for _ in range(14):
                       time.sleep(5); c = pg.content()
@@ -43,4 +52,6 @@ jobs:
               print(name, r.status_code, len(r.content), r.content[:120])
               open(name+".json","wb").write(r.content)
           PY
+          grep -oiE 'turnstile|cf-chl[^" ]*|data-sitekey[^>]*|challenges\.cloudflare[^" ]*|ray id[^<]*|zone[^<]*' catalog_browser.json | head -20
+          python3 -c "import re; d=open('catalog_browser.json').read(); print(d[1500:3500])"
           ls -la *.json
