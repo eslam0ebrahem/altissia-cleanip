@@ -1,0 +1,19 @@
+name: vpnbook-test
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: VPNBook then catalog
+        run: |
+          sudo apt-get install -y -qq openvpn > /dev/null
+          curl -s -L "https://www.vpnbook.com/api/openvpn?hostname=us16.vpnbook.com&protocol=tcp443" -o client.ovpn
+          printf 'vpnbook\nspu4tmv\n' > auth.txt
+          sudo openvpn --config client.ovpn --auth-user-pass auth.txt --daemon --log /tmp/ovpn.log
+          sleep 12; grep -E 'Initialization Sequence Completed|AUTH|ERROR' /tmp/ovpn.log | tail -3
+          echo "VPN_IP=$(curl -s -m 15 https://api.ipify.org)"
+          curl -s -m 30 -o cat.json -w "catalog %{http_code} %{size_download}\n" "https://learn.altissia.org/services/learning/catalog?language=es-ES"
+          head -c 150 cat.json; echo
+          curl -s -m 30 -o man.json -w "manifest %{http_code} %{size_download}\n" "https://learn.altissia.org/services/i18n/manifest"
+          head -c 150 man.json; echo
