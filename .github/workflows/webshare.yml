@@ -30,6 +30,8 @@ jobs:
               pg.get_by_role("button", name="Sign Up With Email").click()
               pg.wait_for_timeout(4000)
               box=pg.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(i=>i.src.includes('recaptcha/api2/anchor')); if(!f) return null; const r=f.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }")
+              print("grecaptcha:", pg.evaluate("() => typeof grecaptcha + ' ' + JSON.stringify(Object.keys(window.grecaptcha||{}))"))
+              print("rc divs:", pg.evaluate("() => [...document.querySelectorAll('[class*=recaptcha], [id*=recaptcha]')].map(e=>e.className+'|'+e.id+'|'+getComputedStyle(e).display).slice(0,6)"))
               print("recaptcha box after submit:", box)
               if box and box[2]>10: pg.mouse.click(box[0]+28, box[1]+28); print("mouse clicked recaptcha 2")
               pg.wait_for_timeout(8000)
