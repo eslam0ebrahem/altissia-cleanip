@@ -1,0 +1,20 @@
+name: vpnbook-all
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: All VPNBook servers
+        run: |
+          sudo apt-get install -y -qq openvpn > /dev/null
+          printf 'vpnbook\nspu4tmv\n' > auth.txt
+          for srv in us16 us178 ca149 ca196 uk205 uk68 de20 de220 fr200 fr231; do
+            sudo pkill openvpn 2>/dev/null; sleep 2
+            curl -s -L "https://www.vpnbook.com/api/openvpn?hostname=$srv.vpnbook.com&protocol=tcp443" -o client.ovpn
+            sudo openvpn --config client.ovpn --auth-user-pass auth.txt --daemon --log /tmp/ovpn-$srv.log
+            sleep 12
+            ip=$(curl -s -m 15 https://api.ipify.org)
+            code=$(curl -s -m 20 -o /tmp/c -w "%{http_code} %{size_download}" "https://learn.altissia.org/services/learning/catalog?language=es-ES")
+            echo "SERVER $srv IP=$ip CATALOG $code FIRST=$(head -c 40 /tmp/c | tr '\n' ' ')"
+          done
