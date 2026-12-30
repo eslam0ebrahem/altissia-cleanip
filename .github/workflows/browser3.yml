@@ -23,7 +23,8 @@ jobs:
               print("home title", pg.title())
               # direct navigation to API
               try:
-                  pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
+                  _r = pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
+                  print("catalog resp", _r.status if _r else None, {k:v for k,v in (_r.headers.items() if _r else [])})
                   time.sleep(3)
                   try:
                       fr = pg.frames
@@ -52,6 +53,11 @@ jobs:
               print(name, r.status_code, len(r.content), r.content[:120])
               open(name+".json","wb").write(r.content)
           PY
-          grep -oiE 'turnstile|cf-chl[^" ]*|data-sitekey[^>]*|challenges\.cloudflare[^" ]*|ray id[^<]*|zone[^<]*' catalog_browser.json | head -20
-          python3 -c "import re; d=open('catalog_browser.json').read(); print(d[1500:3500])"
+          python3 - <<'PY2'
+          import re
+          d=open('catalog_browser.json').read()
+          t=re.sub(r'<[^>]+>',' ',d); t=re.sub(r'\s+',' ',t)
+          print("BODY_TEXT:", t[:1200])
+          print("HEADERS_HINT:", re.findall(r'cf-ray[^<]*|Ray ID[^<]*|error code[^<]*|What happened[^<]*', d)[:6])
+          PY2
           ls -la *.json
