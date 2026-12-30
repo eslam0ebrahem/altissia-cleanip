@@ -16,8 +16,12 @@ jobs:
               b=p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
               pg=b.new_page(viewport={"width":1280,"height":900})
               pg.goto("https://member.hide.me/en/user/register", wait_until="domcontentloaded", timeout=90000)
-              for _ in range(10):
+              for _ in range(12):
                   pg.wait_for_timeout(3000)
+                  for f in pg.frames:
+                      if "challenges.cloudflare" in f.url:
+                          try: f.locator("body").click(position={"x":30,"y":30}, timeout=3000)
+                          except: pass
                   if pg.evaluate("() => !!document.querySelector('input[type=email]')"): break
               print("URL:", pg.url, "TITLE:", pg.title())
               print("inputs:", pg.evaluate("() => [...document.querySelectorAll('input')].map(i=>i.type+'|'+(i.name||'')+'|'+(i.id||'')+'|'+(i.placeholder||''))"))
