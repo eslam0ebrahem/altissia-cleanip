@@ -1,0 +1,35 @@
+name: browser-headed
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Headed Chrome via Xvfb
+        run: |
+          google-chrome --version
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          python3 -m pip install -q playwright
+          xvfb-run -a python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import time
+          with sync_playwright() as p:
+              b = p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled","--window-size=1280,900"])
+              ctx = b.new_context(viewport={"width":1280,"height":900})
+              pg = ctx.new_page()
+              try:
+                  r = pg.goto("https://learn.altissia.org/", wait_until="domcontentloaded", timeout=90000)
+                  print("home status", r.status if r else None)
+              except Exception as e: print("home err", e)
+              for i in range(12):
+                  time.sleep(5)
+                  c = pg.content()
+                  print(f"home t+{(i+1)*5}s len={len(c)} title={pg.title()!r} first={c[:100]!r}")
+                  if "Attention Required" not in c and "Just a moment" not in c: break
+              print("cookies_home", [(c['name'], c['value'][:40]) for c in ctx.cookies()])
+              try:
+                  v = pg.evaluate("async () => { const r = await fetch('/services/learning/catalog?language=es-ES'); return [r.status, (await r.text()).slice(0,300)]; }")
+                  print("fetch_catalog", v)
+              except Exception as e: print("fetch err", e)
+              b.close()
+          PY
