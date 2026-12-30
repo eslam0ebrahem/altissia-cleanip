@@ -1,11 +1,11 @@
-name: decodo
+name: hide-me
 on: workflow_dispatch
 jobs:
   signup:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Decodo signup
+      - name: Hide.me signup
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
           python3 -m pip install -q playwright requests
@@ -15,7 +15,7 @@ jobs:
           with sync_playwright() as p:
               b=p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
               pg=b.new_page(viewport={"width":1280,"height":900})
-              pg.goto("https://decodo.com/signup", wait_until="domcontentloaded", timeout=90000)
+              pg.goto("https://hide.me/en/register", wait_until="domcontentloaded", timeout=90000)
               pg.wait_for_timeout(10000)
               print("URL:", pg.url, "TITLE:", pg.title())
               print("inputs:", pg.evaluate("() => [...document.querySelectorAll('input')].map(i=>i.type+'|'+(i.name||'')+'|'+(i.id||'')+'|'+(i.placeholder||''))"))
