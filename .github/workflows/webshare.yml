@@ -22,8 +22,10 @@ jobs:
               pg.fill("#email-input", "altissia2026@mailinator.com")
               pg.fill("#password-input", "Altissia2026!x")
               pg.locator("input[type=checkbox]").first.check(force=True)
+              pg.on("response", lambda r: print("RESP", r.status, r.url[:100]) if "api" in r.url or "register" in r.url or "auth" in r.url else None)
               pg.get_by_role("button", name="Sign Up With Email").click()
               pg.wait_for_timeout(15000)
+              print("errors:", pg.evaluate("() => document.body.innerText.match(/[^\n]*(error|invalid|required|already|wrong|at least)[^\n]*/gi)"))
               print("form:", pg.evaluate("() => document.querySelector('form')?.outerHTML.slice(0,900)"))
               print("after:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:500])
               # token from localStorage / API
