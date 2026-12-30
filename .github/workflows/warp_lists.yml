@@ -1,0 +1,50 @@
+name: warp-lists
+on: workflow_dispatch
+jobs:
+  lists:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: hidemy + spys
+        run: |
+          python3 -m pip install -q curl_cffi beautifulsoup4 lxml
+          python3 - <<'PY'
+          import re, urllib.request
+          from bs4 import BeautifulSoup
+          from curl_cffi import requests as R
+          def fetch(u):
+              try:
+                  return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36"}), timeout=25).read().decode('utf-8','ignore')
+              except Exception as e: print("fetch err", u, e); return ""
+          proxies=set()
+          for u in ["https://hidemy.name/en/proxy-list/?type=http","https://hidemy.name/en/proxy-list/?type=https","https://hidemy.name/en/proxy-list/?type=socks5","https://hidemy.name/en/proxy-list/?type=socks4"]:
+              d=fetch(u); print(u, len(d))
+              for ip,port in re.findall(r'(\d+\.\d+\.\d+\.\d+)\D{0,10}(\d{2,5})', d):
+                  if 1<int(port)<65536: proxies.add((ip,port))
+          d=fetch("https://spys.me/en/http-proxy-list/"); print("spys", len(d))
+          for ip,port in re.findall(r'(\d+\.\d+\.\d+\.\d+)\D{0,10}(\d{2,5})', d):
+              if 1<int(port)<65536: proxies.add((ip,port))
+          print("candidates", len(proxies))
+          good=[]
+          for ip,port in sorted(proxies):
+              try:
+                  r=R.get("https://learn.altissia.org/services/learning/catalog?language=es-ES", proxies={"https":f"http://{ip}:{port}","http":f"http://{ip}:{port}"}, impersonate="chrome131", timeout=10)
+                  if r.status_code==200 and r.content[:1] in (b'{',b'['):
+                      print("REAL200", ip, port, len(r.content)); good.append((ip,port))
+              except Exception: pass
+          print("REAL200 total", len(good), good[:10])
+          PY
+  warp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: WARP exit test
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq cloudflare-warp > /dev/null
+          sudo warp-cli --accept-tos register 2>&1 | tail -2
+          sudo warp-cli --accept-tos connect 2>&1 | tail -2
+          sleep 8; sudo warp-cli --accept-tos status 2>&1 | head -3
+          echo "WARP_IP=$(curl -s -m 15 https://api.ipify.org)"
+          curl -s -m 30 -o /tmp/c -w "catalog %{http_code} %{size_download}\n" "https://learn.altissia.org/services/learning/catalog?learn=es-ES" "https://learn.altissia.org/services/learning/catalog?language=es-ES"
+          head -c 120 /tmp/c; echo
