@@ -1,0 +1,32 @@
+name: webshare
+on: workflow_dispatch
+jobs:
+  signup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Webshare signup + proxy list
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          python3 -m pip install -q playwright curl_cffi requests
+          xvfb-run -a python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import re, time, json
+          with sync_playwright() as p:
+              b=p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled"])
+              pg=b.new_page(viewport={"width":1280,"height":900})
+              pg.goto("https://www.webshare.io/sign-up", wait_until="domcontentloaded", timeout=90000)
+              pg.wait_for_timeout(8000)
+              print("inputs:", pg.evaluate("() => [...document.querySelectorAll('input')].map(i=>i.type+'|'+(i.name||'')+'|'+(i.id||''))"))
+              print("body:", re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:300])
+              pg.fill("input[name=email]", "altissia2026@mailinator.com")
+              pg.fill("input[name=password]", "Altissia2026!x")
+              try: pg.fill("input[name=password_confirmation]", "Altissia2026!x")
+              except: pass
+              pg.evaluate("() => [...document.querySelectorAll('button')].find(b=>/sign up|create/i.test(b.textContent))?.click()")
+              pg.wait_for_timeout(10000)
+              print("after:", pg.url, re.sub(r'\s+',' ', pg.evaluate("() => document.body.innerText"))[:400])
+              print("cookies:", [c['name'] for c in pg.context.cookies()])
+              open("ws_cookies.json","w").write(json.dumps(pg.context.cookies()))
+              b.close()
+          PY
