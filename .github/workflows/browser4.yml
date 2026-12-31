@@ -1,0 +1,55 @@
+name: browser4-clearance-fetch
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clearance + in-page fetch
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          python3 -m pip install -q playwright
+          xvfb-run -a python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import time, json
+          with sync_playwright() as p:
+              b = p.chromium.launch(channel="chrome", headless=False, args=["--no-sandbox","--disable-blink-features=AutomationControlled","--disable-dev-shm-usage"])
+              ctx = b.new_context(viewport={"width":1280,"height":900}, user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+              pg = ctx.new_page()
+              pg.goto("https://learn.altissia.org/", wait_until="domcontentloaded", timeout=90000)
+              # poll for cf_clearance on home
+              for i in range(18):
+                  time.sleep(5)
+                  names = [c['name'] for c in ctx.cookies()]
+                  print(f"home poll {i} cookies={names}", flush=True)
+                  if 'cf_clearance' in names: break
+              # goto catalog, click challenge if any
+              try:
+                  r = pg.goto("https://learn.altissia.org/services/learning/catalog?language=es-ES", wait_until="domcontentloaded", timeout=60000)
+                  print("catalog goto", r.status if r else None, flush=True)
+              except Exception as e: print("goto err", e, flush=True)
+              for i in range(18):
+                  time.sleep(5)
+                  c = pg.content()
+                  print(f"catalog poll {i} len={len(c)} head={c[:70]!r}", flush=True)
+                  if c.lstrip().startswith(("{", "[")):
+                      open("catalog_browser.json","w").write(c); break
+                  for f in pg.frames:
+                      if "challenges.cloudflare" in f.url:
+                          try:
+                              f.locator("body").click(position={"x":30,"y":30}, timeout=4000); print("clicked challenge", flush=True)
+                          except Exception as e: print("click err", e, flush=True)
+              else:
+                  open("catalog_browser.json","w").write(pg.content())
+              # in-page fetch (same-origin, browser TLS + cookies)
+              for label, expr in [
+                  ("fetch_catalog", "await fetch('/services/learning/catalog?language=es-ES',{headers:{Accept:'application/json'}}).then(async r=>[r.status,(await r.text()).slice(0,300)])"),
+                  ("fetch_manifest", "await fetch('/services/i18n/manifest').then(async r=>[r.status,(await r.text()).slice(0,120)])"),
+                  ("fetch_topics", "await fetch('/services/learning/topics?studyLanguage=es-ES').then(async r=>[r.status,(await r.text()).slice(0,120)])"),
+              ]:
+                  try:
+                      print(label, pg.evaluate(f"async () => {expr}"), flush=True)
+                  except Exception as e: print(label, "ERR", e, flush=True)
+              print("final cookies", [c['name'] for c in ctx.cookies()], flush=True)
+              b.close()
+          PY
